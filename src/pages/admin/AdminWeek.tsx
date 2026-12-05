@@ -18,6 +18,7 @@ export default function AdminWeek() {
   const [residents, setResidents] = useState<Profile[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
 
   const loadOrders = useCallback(async (w: Week) => {
     const [o, r] = await Promise.all([
@@ -62,9 +63,20 @@ export default function AdminWeek() {
     if (!week || !confirm('Tell everyone who ordered that the eggs are here?')) return
     setBusy(true)
     const { data, error } = await supabase.rpc('mark_delivered', { p_week_id: week.id })
+    if (error) {
+      setBusy(false)
+      setError(friendlyError(error))
+      return
+    }
+    setWeek(data as Week)
+    // Email residents now; if this fails, the 15-minute scheduled run sends it.
+    const sent = await supabase.functions.invoke('notify', { body: {} })
     setBusy(false)
-    if (error) setError(friendlyError(error))
-    else setWeek(data as Week)
+    setNotice(
+      sent.error
+        ? 'Marked delivered. The email to residents will go out within 15 minutes.'
+        : 'Marked delivered and emailed everyone who ordered.',
+    )
   }
 
   async function setStatus(status: Week['status']) {
@@ -92,6 +104,7 @@ export default function AdminWeek() {
       </div>
 
       {error && <p className="error">{error}</p>}
+      {notice && <p className="success no-print">{notice}</p>}
 
       <div className="actions no-print">
         {week.status === 'open' && !open && (

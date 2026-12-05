@@ -29,3 +29,7 @@ dist-ssr
 # Supabase local
 supabase/.temp
 supabase/.branches
+
+# Local proxy CA (testing only)
+supabase/functions/.local-ca.crt
+.env.functions
